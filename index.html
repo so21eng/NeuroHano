@@ -1,0 +1,57 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NeuroHanói Digital</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#eef1f6;color:#1f3a5f}
+header{background:#1f3a5f;color:#fff;padding:14px 20px}header h1{margin:0;font-size:22px}header p{margin:2px 0 0;font-size:13px;opacity:.85}
+main{max-width:900px;margin:0 auto;padding:14px}
+.bar,.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px;align-items:end}
+label{font-size:13px;display:flex;flex-direction:column;gap:3px}input,select,button{font:inherit;padding:7px 10px;border:1px solid #b8c2d3;border-radius:8px;background:#fff}
+button{cursor:pointer;background:#2a9d8f;color:#fff;border:0;font-weight:600}
+.stat{flex:1;min-width:110px;background:#fff;border-radius:10px;padding:8px;text-align:center}.stat b{display:block;font-size:24px}
+#board{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:12px;padding:16px 8px 8px}
+.peg{position:relative;height:230px;display:flex;flex-direction:column-reverse;align-items:center;cursor:pointer;border:0;background:none;padding:0;border-bottom:14px solid #b98a54;border-radius:0;color:inherit}
+.peg::before{content:"";position:absolute;bottom:0;width:12px;height:200px;background:#8a6a45;border-radius:6px 6px 0 0}
+.peg.sel{background:#e3f4f1}.disc{position:relative;height:28px;border-radius:9px;color:#fff;font-weight:700;line-height:28px;margin-bottom:2px}
+.names{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-weight:700;margin:6px 0}
+#msg{min-height:44px;padding:11px;border-radius:10px;text-align:center;background:#fff;margin-bottom:10px}
+#msg.bad{background:#fdecea;color:#8c1d2c}#msg.ok{background:#e3f4f1;color:#14594f}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:13px}th,td{border-bottom:1px solid #dde3ec;padding:6px;text-align:center}
+</style></head><body>
+<header><h1>NeuroHanói Digital</h1><p>Torre de Hanói para practicar planificación y sucesiones</p></header>
+<main>
+<div class="bar">
+<label>Código del estudiante<input id="code" placeholder="Ej.: A-01" maxlength="10"></label>
+<label>Discos<select id="n"><option>3</option><option>4</option><option>5</option></select></label>
+<label>Administración<select id="adm"><option value="A">A (con reglas)</option><option value="B">B (descubrir reglas)</option></select></label>
+<button id="new">Nuevo intento</button></div>
+<div class="stats"><div class="stat">Movimientos<b id="mv">0</b></div><div class="stat">Mínimo (2ⁿ − 1)<b id="min">7</b></div><div class="stat">Errores<b id="er">0</b></div><div class="stat">Tiempo<b id="tm">00:00</b></div></div>
+<div id="msg" role="status"></div>
+<div id="board"></div><div class="names"><span>A (origen)</span><span>B (auxiliar)</span><span>C (destino)</span></div>
+<div class="bar"><button id="csv">Descargar registro (CSV)</button></div>
+<table><thead><tr><th>Código</th><th>Discos</th><th>Adm.</th><th>Movimientos</th><th>Errores</th><th>Tiempo (s)</th><th>Eficiencia</th></tr></thead><tbody id="log"></tbody></table>
+</main>
+<script>
+const $=id=>document.getElementById(id),COL=['#7b5ea7','#e9a23b','#2a9d8f','#3f6fb0','#d1495b'];
+let pegs,sel=null,mv,er,t0=null,timer,done,n,log=[];
+try{log=JSON.parse(localStorage.getItem('nh')||'[]')}catch(e){}
+function say(t,c){$('msg').textContent=t;$('msg').className=c||''}
+function secs(){return t0?Math.floor((Date.now()-t0)/1000):0}
+function clock(){const s=secs();$('tm').textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function reset(){n=+$('n').value;pegs=[[...Array(n)].map((_,i)=>n-i),[],[]];sel=null;mv=er=0;t0=null;done=false;clearInterval(timer);clock();
+say($('adm').value=='A'?'Lleva la torre a C. Mueve un disco a la vez y nunca pongas uno grande sobre uno pequeño.':'Lleva la torre a C. Descubre las reglas mientras juegas.');draw()}
+function draw(){$('board').innerHTML='';pegs.forEach((p,i)=>{const b=document.createElement('button');b.className='peg'+(sel===i?' sel':'');b.setAttribute('aria-label','Varilla '+'ABC'[i]);
+p.forEach(d=>{const e=document.createElement('div');e.className='disc';e.textContent=d;e.style.width=(30+d*13)+'%';e.style.background=COL[d-1];b.appendChild(e)});b.onclick=()=>tap(i);$('board').appendChild(b)});
+$('mv').textContent=mv;$('er').textContent=er;$('min').textContent=2**n-1}
+function tap(i){if(done)return;if(sel===null){if(pegs[i].length){sel=i;if(!t0){t0=Date.now();timer=setInterval(clock,500)}}draw();return}
+if(sel===i){sel=null;draw();return}
+const d=pegs[sel].at(-1),top=pegs[i].at(-1);
+if(top&&top<d){er++;say('Movimiento no permitido: un disco mayor no va sobre uno menor.','bad')}
+else{pegs[i].push(pegs[sel].pop());mv++;say('Movimiento '+mv+' realizado.')}
+sel=null;draw();if(pegs[2].length===n)finish()}
+function finish(){done=true;clearInterval(timer);clock();const ef=((2**n-1)/mv).toFixed(2).replace('.',',');
+say('¡Torre completada en '+mv+' movimientos! Eficiencia: '+ef+(mv===2**n-1?' (solución óptima).':'. Intenta acercarte al mínimo.'),'ok');
+log.push([$('code').value.trim()||'sin código',n,$('adm').value,mv,er,secs(),ef]);try{localStorage.setItem('nh',JSON.stringify(log))}catch(e){}table()}
+function table(){const t=$('log');t.innerHTML='';log.slice(-10).forEach(r=>{const tr=t.insertRow();r.forEach(v=>tr.insertCell().textContent=v)})}
+$('csv').onclick=()=>{const rows=[['codigo','discos','administracion','movimientos','errores','tiempo_s','eficiencia'],...log];
+const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"').join(';')).join('\n')],{type:'text/csv'}));a.download='registro_neurohanoi.csv';a.click()};
+$('new').onclick=reset;$('n').onchange=reset;$('adm').onchange=reset;table();reset();
+</script></body></html>
